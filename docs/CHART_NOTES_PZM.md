@@ -6,4 +6,6 @@
 - **Caveat:** Rents are owner-declared and cover all towns and six years together, so the chart mixes cheap and expensive towns and early and late months. Only 644 rows (0.3%) are outliers, and they are kept.
 
 ## charts/value_scatter.png
-_Added in Session 3 (needs KZP's town_coords.csv)._
+- **Finding:** Sharing a 4-room three ways, 22 of 26 towns cost a fresh graduate no more than 30% of the median gross salary (S$4,400 → line at S$1,320 per person; GES 2024; rentals Dec 2025 – Nov 2026). The cheapest is BUKIT PANJANG at S$1,000 per person (22.7%, 14.6 km from Raffles Place). Above the line: CENTRAL S$1,467 (33.3%), QUEENSTOWN S$1,400, BUKIT MERAH and CLEMENTI S$1,333. For a lower-paid graduate (25th percentile, S$4,038 → line at S$1,211), only 17 of 26 towns stay under 30%.
+- **Possible reason:** Towns closer to the CBD are associated with higher rent per person, perhaps because tenants pay for shorter commutes. An alternative explanation: central towns also have more amenities and older, larger flats, so distance may not be the factor that matters.
+- **Caveat:** Distance is straight-line, not travel time. Rent per person assumes 3 bedrooms and an equal split. The salary is the median of the 143 degree medians (not weighted by graduate numbers) and covers university graduates only. Rents are owner-declared. TENGAH is left out (fewer than 30 4-room rentals).
