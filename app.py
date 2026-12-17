@@ -2,124 +2,94 @@ import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
 
-st.set_page_config(page_title='HDB Rent Explorer', layout='wide')
 st.title('HDB Rent Explorer')
-st.write('Rents are rising in Singapore. This app shows **which towns and flat types rose fastest**, '
-         '**what the fast risers have in common**, and **where a young renter gets the best value**.')
-st.info('Our answer: cheaper outer towns rose the most as they caught up. For a fresh grad, sharing a 4-room '
-        'with 2 friends in Hougang, Serangoon or Marine Parade is the best deal (about S$1,100 each a month).')
+st.write('Which HDB towns had the fastest rent increase since 2021, and where should a fresh grad rent?')
 
 rentals = pd.read_csv('data/rentals.csv')
 towns = pd.read_csv('data/town_coords.csv')
 rentals['month'] = pd.to_datetime(rentals['rent_approval_date'])
 
-# compare 2021 with the latest 12 months (Dec 2025 - Nov 2026)
+# 2021 vs the latest 12 months (Dec 2025 - Nov 2026)
 start = rentals[rentals['month'] < '2022-01-01']
 latest = rentals[rentals['month'] >= '2025-12-01']
 
-# median rent and number of rentals for every town + flat type
-before = start.groupby(['town', 'flat_type'])['monthly_rent'].median()
-after = latest.groupby(['town', 'flat_type'])['monthly_rent'].median()
-n_before = start.groupby(['town', 'flat_type'])['monthly_rent'].count()
-n_after = latest.groupby(['town', 'flat_type'])['monthly_rent'].count()
-growth = pd.DataFrame({'Rent in 2021 (S$)': before, 'Rent now (S$)': after,
-                       'Rentals in 2021': n_before, 'Rentals now': n_after})
+# median rent and number of rentals for each town + flat type
+growth = pd.DataFrame({
+    'rent_2021': start.groupby(['town', 'flat_type'])['monthly_rent'].median(),
+    'rent_now': latest.groupby(['town', 'flat_type'])['monthly_rent'].median(),
+    'rentals_2021': start.groupby(['town', 'flat_type'])['monthly_rent'].count(),
+    'rentals_now': latest.groupby(['town', 'flat_type'])['monthly_rent'].count()})
 growth = growth.reset_index()
-# only keep towns with at least 30 rentals in both periods, so the median is reliable
-growth = growth[(growth['Rentals in 2021'] >= 30) & (growth['Rentals now'] >= 30)]
-growth['Rent rise (%)'] = ((growth['Rent now (S$)'] - growth['Rent in 2021 (S$)']) / growth['Rent in 2021 (S$)'] * 100).round(1)
-growth['Town'] = growth['town'].str.title()
+growth = growth[(growth['rentals_2021'] >= 30) & (growth['rentals_now'] >= 30)]
+growth['rise_%'] = ((growth['rent_now'] - growth['rent_2021']) / growth['rent_2021'] * 100).round(1)
 
-tab1, tab2, tab3, tab4 = st.tabs(['1. Overview', '2. Fastest risers', '3. What is linked to it?', '4. Best-value finder'])
+tab1, tab2, tab3, tab4 = st.tabs(['Overview', 'Fastest risers', 'What is linked to it?', 'Best value finder'])
 
 with tab1:
-    st.subheader('How much have HDB rents gone up since 2021?')
-    rent_2021 = start['monthly_rent'].median()
-    rent_now = latest['monthly_rent'].median()
-    col1, col2, col3 = st.columns(3)
-    col1.metric('Median rent in 2021', 'S$' + str(int(rent_2021)))
-    col2.metric('Median rent now (last 12 months)', 'S$' + str(int(rent_now)))
-    col3.metric('Change', '+' + str(round((rent_now - rent_2021) / rent_2021 * 100)) + '%')
-
+    st.header('Rent over time')
+    col1, col2 = st.columns(2)
+    col1.metric('Median rent in 2021', 'S$' + str(int(start['monthly_rent'].median())))
+    col2.metric('Median rent now', 'S$' + str(int(latest['monthly_rent'].median())))
     monthly = rentals.groupby('month')['monthly_rent'].median()
-    st.line_chart(monthly, x_label='Month', y_label='Median monthly rent (S$)')
-    st.write('**What this shows:** most of the rise happened from 2021 to 2023. Since 2023 rents have only gone up a little.')
-    st.caption('Each point is the median rent of all HDB flats rented out that month. Source: HDB via data.gov.sg')
+    st.line_chart(monthly, x_label='Month', y_label='Median rent (S$)')
+    st.write('Rent went up 52% since 2021, but most of it was from 2021 to 2023.')
 
 with tab2:
-    st.subheader('Which towns had the fastest rent increase?')
-    flat = st.selectbox('Pick a flat type', ['3-ROOM', '4-ROOM', '5-ROOM', 'EXECUTIVE'], index=1)
-    chosen = growth[growth['flat_type'] == flat]
-    chosen = chosen.sort_values('Rent rise (%)', ascending=False)
-    top = chosen.iloc[0]
-    st.write('**Fastest for ' + flat + ':** ' + top['Town'] + ', up ' + str(top['Rent rise (%)']) + '% since 2021.')
-
-    st.bar_chart(chosen.head(10), x='Town', y='Rent rise (%)', horizontal=True, sort='-Rent rise (%)',
+    st.header('Fastest rising towns')
+    flat = st.selectbox('Flat type', ['3-ROOM', '4-ROOM', '5-ROOM', 'EXECUTIVE'], index=1)
+    chosen = growth[growth['flat_type'] == flat].sort_values('rise_%', ascending=False)
+    st.bar_chart(chosen.head(10), x='town', y='rise_%', horizontal=True, sort='-rise_%',
                  x_label='', y_label='Rent rise since 2021 (%)')
-    st.caption('Top 10 towns. Rise = median rent in the last 12 months vs median rent in 2021. '
-               'Only towns with 30+ rentals in both periods. Source: HDB via data.gov.sg')
-    st.write('All towns:')
-    st.dataframe(chosen[['Town', 'Rent in 2021 (S$)', 'Rent now (S$)', 'Rent rise (%)', 'Rentals now']], hide_index=True)
+    st.write('Top 10 towns (only towns with at least 30 rentals in both periods)')
+    st.dataframe(chosen[['town', 'rent_2021', 'rent_now', 'rise_%']], hide_index=True)
 
 with tab3:
-    st.subheader('Did towns further from the city rise more?')
+    st.header('Did towns further from the city rise more?')
     four_room = growth[growth['flat_type'] == '4-ROOM']
     four_room = pd.merge(four_room, towns, on='town')
-    four_room = four_room.rename(columns={'dist_cbd_km': 'Distance to Raffles Place (km)'})
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.scatter(four_room['Distance to Raffles Place (km)'], four_room['Rent rise (%)'])
+    ax.scatter(four_room['dist_cbd_km'], four_room['rise_%'])
     for i in four_room.index:
-        ax.text(four_room.loc[i, 'Distance to Raffles Place (km)'] + 0.2, four_room.loc[i, 'Rent rise (%)'], four_room.loc[i, 'Town'], fontsize=8)
+        ax.text(four_room.loc[i, 'dist_cbd_km'] + 0.2, four_room.loc[i, 'rise_%'], four_room.loc[i, 'town'], fontsize=7)
     ax.set_xlabel('Distance to Raffles Place (km)')
     ax.set_ylabel('4-room rent rise since 2021 (%)')
-    ax.set_title('Towns further from the city had bigger rent rises')
     st.pyplot(fig)
-    r = four_room['Rent rise (%)'].corr(four_room['Distance to Raffles Place (km)'])
-    st.write('**What this shows:** each dot is a town. The further out, the bigger the rise (correlation r = '
-             + str(round(r, 2)) + ', where 1 = perfect link and 0 = no link).')
-    st.warning('Careful: the outer towns were also the cheaper towns in 2021, so they may just be catching up. '
-               'This is a link, not proof of cause.')
-    st.caption('4-room flats, 26 towns. Distance is a straight line from each town to Raffles Place. Sources: HDB, OneMap')
+    r = four_room['dist_cbd_km'].corr(four_room['rise_%'])
+    st.write('Correlation r = ' + str(round(r, 2)) + '. Further towns rose more, but they were also the cheaper towns, '
+             'so we think they were catching up. This is a link, not proof.')
 
 with tab4:
-    st.subheader('Where should a young renter live?')
-    st.write('We assume you share a whole flat with friends, one person per bedroom '
-             '(3-room = 2 bedrooms, 4-room and 5-room = 3 bedrooms). Change the settings to see your best town.')
-    col1, col2 = st.columns(2)
-    salary = col1.number_input('Your monthly salary (S$)', 1000, 20000, 4400)
-    flat = col1.selectbox('Flat you would share', ['3-ROOM', '4-ROOM', '5-ROOM'], index=1)
-    budget = col2.slider('Most you can pay per person (S$)', 500, 2500, 1300)
-    care = col2.slider('How much do you care about being near the city? (0 = only price matters)', 0, 100, 50)
+    st.header('Best value finder')
+    st.write('Assumes you share a flat, 1 person per bedroom (3-room = 2 bedrooms, 4 and 5-room = 3).')
+    salary = st.number_input('Monthly salary (S$)', 1000, 20000, 4400)
+    flat = st.selectbox('Flat to share', ['3-ROOM', '4-ROOM', '5-ROOM'], index=1)
+    budget = st.slider('Max rent per person (S$)', 500, 2500, 1300)
+    care = st.slider('How much do you care about being near the city? (0 = only price)', 0, 100, 50)
 
     options = growth[growth['flat_type'] == flat].copy()
-    options['bedrooms'] = 3
+    bedrooms = 3
     if flat == '3-ROOM':
-        options['bedrooms'] = 2
-    options['Rent per person (S$)'] = (options['Rent now (S$)'] / options['bedrooms']).round()
-    options = options[options['Rent per person (S$)'] <= budget]
+        bedrooms = 2
+    options['rent_per_person'] = (options['rent_now'] / bedrooms).round()
+    options = options[options['rent_per_person'] <= budget]
     options = pd.merge(options, towns, on='town')
 
     if len(options) == 0:
-        st.error('No towns fit this budget. Try a higher budget or a bigger flat.')
+        st.write('No towns fit this budget, try a higher budget.')
     else:
-        # score each town from 0 (best) to 1 (worst) on price and on distance, then mix them using the slider
-        price_score = (options['Rent per person (S$)'] - options['Rent per person (S$)'].min()) / (options['Rent per person (S$)'].max() - options['Rent per person (S$)'].min())
+        # price and distance scores from 0 (best) to 1 (worst), mixed using the slider
+        price_score = (options['rent_per_person'] - options['rent_per_person'].min()) / (options['rent_per_person'].max() - options['rent_per_person'].min())
         distance_score = (options['dist_cbd_km'] - options['dist_cbd_km'].min()) / (options['dist_cbd_km'].max() - options['dist_cbd_km'].min())
         options['score'] = (1 - care / 100) * price_score + (care / 100) * distance_score
-        options['% of your salary'] = (options['Rent per person (S$)'] / salary * 100).round(1)
-        options['Distance to city (km)'] = options['dist_cbd_km']
+        options['%_of_salary'] = (options['rent_per_person'] / salary * 100).round(1)
         options = options.sort_values('score')
 
         best = options.iloc[0]
-        st.success('Best value for you: **' + best['Town'] + '**, S$' + str(int(best['Rent per person (S$)']))
-                   + ' per person a month (' + str(best['% of your salary']) + '% of your salary)')
-        if best['% of your salary'] > 30:
-            st.warning('This is more than 30% of your salary, which is a common limit for rent.')
-        st.write('Your top 10 towns, best first:')
-        st.dataframe(options[['Town', 'Rent per person (S$)', '% of your salary', 'Distance to city (km)']].head(10), hide_index=True)
-        st.write('Where your top 5 towns are:')
+        st.subheader('Best value: ' + best['town'])
+        st.write('S$' + str(int(best['rent_per_person'])) + ' per person, which is ' + str(best['%_of_salary']) + '% of your salary.')
+        if best['%_of_salary'] > 30:
+            st.write('This is more than 30% of your salary.')
+        st.dataframe(options[['town', 'rent_per_person', '%_of_salary', 'dist_cbd_km']].head(10), hide_index=True)
         st.map(options.head(5), latitude='lat', longitude='lon')
-        st.caption('Rent = median rent in the last 12 months. Sources: HDB, OneMap')
 
-st.divider()
-st.caption('Data: HDB Renting Out of Flats and MOE Graduate Employment Survey (data.gov.sg), OneMap (SLA). Accessed 14 Dec 2026.')
+st.caption('Data: HDB Renting Out of Flats and MOE Graduate Employment Survey (data.gov.sg), OneMap (SLA).')
