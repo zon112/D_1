@@ -13,7 +13,7 @@ Our question: which HDB towns and flat types had the fastest rent increase, why,
 
 ## How to run
 ```
-pip install pandas matplotlib seaborn streamlit notebook
+pip install -r requirements.txt
 ```
 - for the analysis, open `analysis.ipynb` and run all cells
 - for the dashboard, run `streamlit run app.py`
@@ -28,13 +28,3 @@ All accessed on 14 Dec 2026.
 - OneMap search by SLA for the town locations (saved in `data/town_coords.csv`) https://www.onemap.gov.sg/apidocs/ - OneMap Terms of Use
 
 cleaning steps and why we did them are in the notebook.
-
-## Write-up
-We compared every town's median rent in 2021 with the last 12 months using HDB rental data, then looked at what the fastest rising towns have in common. We also added MOE graduate salaries and the distance to the city so we can say where a fresh grad gets best value.
-
-The data was messy. Around half of HDB's median rent table was hidden because there was too few rentals, we left those blank instead of guessing and only compared towns with at least 30 rentals in both periods. The rental data also dont have flat age, so we matched each rental to HDB's block list by block and street name, 99.91% matched.
-
-Lastly distance, cheap rent and flat age all move together so we cant say which one is the real cause. We called it a "catch up" pattern instead. We also thought new flats would slow rents but it was wrong, so we said that too.
-
-## AI use
-We used Claude (an AI assistant) to help us plan, write the code, make the slides and draft this README. We ran and checked everything ourselves and went through the code so we can explain it.
