@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 
-st.title('🏠 HDB Rent Explorer')
+st.title('HDB Rent Explorer')
 st.write('Where are HDB rents rising fastest, and where can a young renter get the best value?')
 
 rentals = pd.read_csv('data/rentals.csv')
