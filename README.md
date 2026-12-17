@@ -8,7 +8,7 @@ Our question: which HDB towns and flat types had the fastest rent increase, why,
 ## Files
 - `analysis.ipynb` - cleaning, charts and analysis
 - `app.py` - the streamlit dashboard
-- `data/` - the csv files we used
+- `data/` - the csv files we downloaded, plus `rentals_clean.csv` (our cleaned version, made by the notebook)
 - `slides.pdf` - our slides
 
 ## How to run
