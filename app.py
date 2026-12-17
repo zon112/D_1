@@ -28,10 +28,10 @@ tab1, tab2, tab3, tab4 = st.tabs(['Overview', 'Fastest risers', 'What is linked 
 with tab1:
     st.header('Rent over time')
     col1, col2 = st.columns(2)
-    col1.metric('Median rent in 2021', 'S$' + str(int(start['monthly_rent'].median())))
-    col2.metric('Median rent now', 'S$' + str(int(latest['monthly_rent'].median())))
+    col1.metric('Median rent in 2021', '$' + str(int(start['monthly_rent'].median())))
+    col2.metric('Median rent now', '$' + str(int(latest['monthly_rent'].median())))
     monthly = rentals.groupby('month')['monthly_rent'].median()
-    st.line_chart(monthly, x_label='Month', y_label='Median rent (S$)')
+    st.line_chart(monthly, x_label='Month', y_label='Median rent ($)')
     st.write('Rent went up 52% since 2021, but most of it was from 2021 to 2023.')
 
 with tab2:
@@ -61,9 +61,9 @@ with tab3:
 with tab4:
     st.header('Best value finder')
     st.write('Assumes you share a flat, 1 person per bedroom (3-room = 2 bedrooms, 4 and 5-room = 3).')
-    salary = st.number_input('Monthly salary (S$)', 1000, 20000, 4400)
+    salary = st.number_input('Monthly salary ($)', 1000, 20000, 4400)
     flat = st.selectbox('Flat to share', ['3-ROOM', '4-ROOM', '5-ROOM'], index=1)
-    budget = st.slider('Max rent per person (S$)', 500, 2500, 1300)
+    budget = st.slider('Max rent per person ($)', 500, 2500, 1300)
     care = st.slider('How much do you care about being near the city? (0 = only price)', 0, 100, 50)
 
     options = growth[growth['flat_type'] == flat].copy()
@@ -86,7 +86,7 @@ with tab4:
 
         best = options.iloc[0]
         st.subheader('Best value: ' + best['town'])
-        st.write('S$' + str(int(best['rent_per_person'])) + ' per person, which is ' + str(best['%_of_salary']) + '% of your salary.')
+        st.write('$' + str(int(best['rent_per_person'])) + ' per person, which is ' + str(best['%_of_salary']) + '% of your salary.')
         if best['%_of_salary'] > 30:
             st.write('This is more than 30% of your salary.')
         st.dataframe(options[['town', 'rent_per_person', '%_of_salary', 'dist_cbd_km']].head(10), hide_index=True)

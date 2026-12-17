@@ -3,7 +3,7 @@ BuildingBloCS Datathon 2026 - group D_1
 
 our project looks at which HDB towns and flat types had rent go up the fastest since 2021, why, and where a fresh grad should rent.
 
-basically the cheaper towns further from the city went up the most (Jurong West 4-room +66.7%) because they were catching up. for a fresh grad the best deal is sharing a 4-room with 2 friends in Hougang, Serangoon or Marine Parade, around $1,070-1,170 each per month.
+basically the cheaper towns further from the city went up the most (Jurong West 4-room +66.7%) because they were catching up. for a fresh grad the best deal is sharing a 4-room with 2 friends in Hougang, Serangoon or Marine Parade, around \$1,070-1,170 each per month.
 
 ## how to run it
 you need python. first install the libraries:
@@ -36,7 +36,7 @@ we picked these because they are official government data so we can trust them. 
 ## cleaning
 - no missing rents
 - 1,742 rows looked like duplicates but we kept them, theres no unit number so 2 flats in the same block can look the same
-- some rents are very high or low ($300 to $9,200) but we kept them since we use medians
+- some rents are very high or low (\$300 to \$9,200) but we kept them since we use medians
 - we only compared towns with 30+ rentals in both 2021 and the last 12 months
 - some MOE salaries were "na" so we dropped those
 - we didnt use block and street name because we compare whole towns
