@@ -5,37 +5,98 @@ st.set_page_config(page_title='HDB Rent Explorer', page_icon='🏠', layout='wid
 
 
 @st.cache_data
-def load(path):
-    return pd.read_csv(path)
+def load_data():
+    rentals = pd.read_csv('data/rentals.csv')
+    rentals['month'] = pd.to_datetime(rentals['rent_approval_date'])
+    rentals['year'] = rentals['month'].dt.year
+    rentals['town'] = rentals['town'].str.strip()
+    rentals['street_name'] = rentals['street_name'].str.strip()
+
+    blocks = pd.read_csv('data/blocks.csv')
+    blocks = blocks[blocks['residential'] == 'Y']
+    blocks['sold_units'] = blocks['total_dwelling_units'] - blocks['1room_rental'] - blocks['2room_rental'] - blocks['3room_rental'] - blocks['other_room_rental']
+    blocks = blocks.rename(columns={'blk_no': 'block', 'street': 'street_name', 'bldg_contract_town': 'town'})
+    blocks['street_name'] = blocks['street_name'].str.strip()
+    blocks['town'] = blocks['town'].replace({'AMK': 'ANG MO KIO', 'BB': 'BUKIT BATOK', 'BD': 'BEDOK', 'BH': 'BISHAN', 'BM': 'BUKIT MERAH',
+                                             'BP': 'BUKIT PANJANG', 'BT': 'BUKIT TIMAH', 'CCK': 'CHOA CHU KANG', 'CL': 'CLEMENTI', 'CT': 'CENTRAL',
+                                             'GL': 'GEYLANG', 'HG': 'HOUGANG', 'JE': 'JURONG EAST', 'JW': 'JURONG WEST', 'KWN': 'KALLANG/WHAMPOA',
+                                             'MP': 'MARINE PARADE', 'PG': 'PUNGGOL', 'PRC': 'PASIR RIS', 'QT': 'QUEENSTOWN', 'SB': 'SEMBAWANG',
+                                             'SGN': 'SERANGOON', 'SK': 'SENGKANG', 'TAP': 'TAMPINES', 'TG': 'TENGAH', 'TP': 'TOA PAYOH',
+                                             'WL': 'WOODLANDS', 'YS': 'YISHUN'})
+    rentals = pd.merge(rentals, blocks[['block', 'street_name', 'year_completed']], on=['block', 'street_name'], how='left')
+    rentals['flat_age'] = rentals['year'] - rentals['year_completed']
+
+    coords = pd.read_csv('data/town_coords.csv')
+    ges = pd.read_csv('data/ges.csv')
+    ges['gross_monthly_median'] = pd.to_numeric(ges['gross_monthly_median'], errors='coerce')
+    ges = ges[ges['year'] == ges['year'].max()]
+    grad_salary = int(ges['gross_monthly_median'].median())
+    return rentals, blocks, coords, grad_salary
 
 
-key = load('outputs/key_numbers.csv')
-national = load('outputs/national_monthly.csv')
-growth = load('outputs/growth_town_flat.csv')
-features = load('outputs/town_features.csv')
-value = load('outputs/value_table.csv')
-coords = load('data/clean/town_coords.csv')
+rentals, blocks, coords, grad_salary = load_data()
 
-latest_window = key[key['metric'] == 'latest_window']['value'].iloc[0]
-rent_now = float(key[key['metric'] == 'median_rent_latest']['value'].iloc[0])
-change = float(key[key['metric'] == 'pct_change_2021_latest']['value'].iloc[0])
-n_rentals = int(float(key[key['metric'] == 'n_rentals_total']['value'].iloc[0]))
-grad_salary = int(float(key[key['metric'] == 'grad_salary']['value'].iloc[0]))
+# The two periods we compare: 2021 and the latest 12 months
+last_month = rentals['month'].max()
+latest = rentals[rentals['month'] >= last_month - pd.DateOffset(months=11)]
+start = rentals[rentals['year'] == 2021]
 
+# Growth for every town + flat type (only groups with 30+ rentals in both periods)
+start_rent = start.groupby(['town', 'flat_type'])['monthly_rent'].median().reset_index()
+start_rent = start_rent.rename(columns={'monthly_rent': 'rent_start'})
+start_count = start.groupby(['town', 'flat_type'])['monthly_rent'].count().reset_index()
+start_count = start_count.rename(columns={'monthly_rent': 'n_start'})
+latest_rent = latest.groupby(['town', 'flat_type'])['monthly_rent'].median().reset_index()
+latest_rent = latest_rent.rename(columns={'monthly_rent': 'rent_latest'})
+latest_count = latest.groupby(['town', 'flat_type'])['monthly_rent'].count().reset_index()
+latest_count = latest_count.rename(columns={'monthly_rent': 'n_latest'})
+growth = pd.merge(start_rent, start_count, on=['town', 'flat_type'])
+growth = pd.merge(growth, latest_rent, on=['town', 'flat_type'])
+growth = pd.merge(growth, latest_count, on=['town', 'flat_type'])
+growth = growth[(growth['n_start'] >= 30) & (growth['n_latest'] >= 30)]
+growth['pct_change'] = ((growth['rent_latest'] - growth['rent_start']) / growth['rent_start'] * 100).round(1)
+
+# One row per town for 4-room flats: growth and the four factors
+features = growth[growth['flat_type'] == '4-ROOM']
+features = pd.merge(features, coords[['town', 'dist_cbd_km']], on='town', how='left')
+flat_age = latest.groupby('town')['flat_age'].median().reset_index()
+features = pd.merge(features, flat_age, on='town', how='left')
+total_sold = blocks.groupby('town')['sold_units'].sum().reset_index()
+new_blocks = blocks[(blocks['year_completed'] >= 2016) & (blocks['year_completed'] <= 2021)]
+new_sold = new_blocks.groupby('town')['sold_units'].sum().reset_index()
+new_sold = new_sold.rename(columns={'sold_units': 'new_sold'})
+supply = pd.merge(total_sold, new_sold, on='town', how='left')
+supply['new_sold'] = supply['new_sold'].fillna(0)
+supply['new_supply_share'] = (supply['new_sold'] / supply['sold_units'] * 100).round(1)
+features = pd.merge(features, supply[['town', 'new_supply_share']], on='town', how='left')
+
+# Rent per person when friends share a whole flat (latest 12 months)
+value = latest_rent.copy()
+value = pd.merge(value, latest_count, on=['town', 'flat_type'])
+value = value[(value['n_latest'] >= 30) & (value['flat_type'].isin(['3-ROOM', '4-ROOM', '5-ROOM']))]
+value['bedrooms'] = 3
+value.loc[value['flat_type'] == '3-ROOM', 'bedrooms'] = 2
+value['rent_per_person'] = (value['rent_latest'] / value['bedrooms']).round(0)
+value = pd.merge(value, coords, on='town', how='left')
+
+# Sidebar
 st.sidebar.title('🏠 HDB Rent Explorer')
 st.sidebar.write('Where are HDB rents rising fastest, why, and where can a young renter get the best value?')
 st.sidebar.write('Data: HDB, MOE and OneMap via data.gov.sg')
-st.sidebar.write('Latest 12 months: ' + latest_window)
+st.sidebar.write('Latest 12 months: ' + latest['month'].min().strftime('%b %Y') + ' – ' + last_month.strftime('%b %Y'))
 st.sidebar.caption('BuildingBloCS Datathon 2026 · Team CYYJ, PZM, CGT, KZP')
 
 tab1, tab2, tab3, tab4 = st.tabs(['📈 Overview', '🚀 Fastest risers', '🔍 What drives it?', '💡 Best-value finder'])
 
 with tab1:
     st.header('Rents surged, then levelled off')
+    rent_2021 = start['monthly_rent'].median()
+    rent_now = latest['monthly_rent'].median()
     col1, col2, col3 = st.columns(3)
     col1.metric('Median rent now', 'S$' + format(int(rent_now), ','))
-    col2.metric('Change since 2021', '+' + str(change) + '%')
-    col3.metric('Rentals analysed', format(n_rentals, ','))
+    col2.metric('Change since 2021', '+' + str(round((rent_now - rent_2021) / rent_2021 * 100, 1)) + '%')
+    col3.metric('Rentals analysed', format(len(rentals), ','))
+    national = rentals.groupby('month')['monthly_rent'].median().reset_index()
     st.line_chart(national, x='month', y='monthly_rent', y_label='Median monthly rent (S$)')
     st.caption('Source: HDB Renting Out of Flats (data.gov.sg). Rents are declared by owners and not checked by HDB.')
 
@@ -56,7 +117,7 @@ with tab2:
 with tab3:
     st.header('What is linked to faster rent growth? (4-room flats)')
     factors = {'Distance to CBD (km)': 'dist_cbd_km', '2021 rent (S$)': 'rent_start',
-               'Median flat age (years)': 'median_flat_age', 'New-supply share (%)': 'new_supply_share'}
+               'Median flat age (years)': 'flat_age', 'New-supply share (%)': 'new_supply_share'}
     label = st.selectbox('Compare rent growth with', list(factors.keys()))
     column = factors[label]
     st.scatter_chart(features, x=column, y='pct_change', x_label=label, y_label='4-room rent rise since 2021 (%)')
@@ -104,14 +165,12 @@ with tab4:
         if best['pct_of_salary'] > 30:
             st.warning('This is above the common guideline of spending at most 30% of income on rent.')
 
-        top10 = options.head(10)
-        table = top10[['town', 'rent_per_person', 'pct_of_salary', 'dist_cbd_km']]
+        table = options.head(10)
+        table = table[['town', 'rent_per_person', 'pct_of_salary', 'dist_cbd_km']]
         table = table.rename(columns={'town': 'Town', 'rent_per_person': 'Rent per person (S$)',
                                       'pct_of_salary': '% of your salary', 'dist_cbd_km': 'km to CBD'})
         st.dataframe(table, hide_index=True)
-
-        top5 = pd.merge(options.head(5), coords[['town', 'lat', 'lon']], on='town')
-        st.map(top5, latitude='lat', longitude='lon')
+        st.map(options.head(5), latitude='lat', longitude='lon')
 
     with st.expander('How is this calculated?'):
         st.write('Rent per person = the town\'s median rent for that flat type in the last 12 months, divided by the number of '
