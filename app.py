@@ -122,4 +122,4 @@ with tab4:
         st.caption('Rent = median rent in the last 12 months. Sources: HDB, OneMap')
 
 st.divider()
-st.caption('Data: HDB Renting Out of Flats, HDB Property Information, MOE Graduate Employment Survey (data.gov.sg) and OneMap (SLA). Accessed 14 Dec 2026.')
+st.caption('Data: HDB Renting Out of Flats and MOE Graduate Employment Survey (data.gov.sg), OneMap (SLA). Accessed 14 Dec 2026.')
