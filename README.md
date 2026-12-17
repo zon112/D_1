@@ -15,7 +15,7 @@ Our question: which HDB towns and flat types had the fastest rent increase, why,
 ```
 pip install -r requirements.txt
 ```
-- for the analysis, open `analysis.ipynb` and run all cells
+- for the analysis, open `analysis.ipynb` in VS Code, Jupyter or Colab and run all cells
 - for the dashboard, run `streamlit run app.py`
 
 ## Datasets
