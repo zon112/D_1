@@ -36,6 +36,8 @@ we accessed all of them on 14 Dec 2026.
 - Graduate Employment Survey from MOE, for fresh grad salary: https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view (Singapore Open Data Licence v1.0)
 - OneMap search by SLA for where each town is (saved in `data/town_coords.csv`) https://www.onemap.gov.sg/apidocs/ - OneMap Terms of Use
 
+why these ones: theyre all official government data so we trust them, and the HDB rental data has every approved rental by month and block which is exactly what the question asks about. the other 3 we added for flat age, salary and distance. we didnt use URA private rents (too expensive for a fresh grad anyway) or rental listing websites (those are asking prices, not the real rent).
+
 ## cleaning (short version)
 the full steps and why we did them are in the notebook, but basically:
 - no missing or zero rents, so nothing to remove
